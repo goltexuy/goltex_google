@@ -1,0 +1,38 @@
+{
+  "name": "goltex-uy-store",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node -e \"const fs=require('fs'); fs.cpSync('public','.next/standalone/public',{recursive:true}); fs.cpSync('.next/static','.next/standalone/.next/static',{recursive:true}); if(fs.existsSync('firebase-applet-config.json')) fs.copyFileSync('firebase-applet-config.json','.next/standalone/firebase-applet-config.json');\"",
+    "start": "node start.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-dropdown-menu": "^2.1.12",
+    "@vis.gl/react-google-maps": "^1.5.2",
+    "autoprefixer": "^10.4.21",
+    "clsx": "^2.1.1",
+    "firebase": "^11.6.0",
+    "firebase-admin": "^13.2.0",
+    "fuse.js": "^7.1.0",
+    "lucide-react": "^0.511.0",
+    "motion": "^12.43.0",
+    "next": "16.4.6",
+    "postcss": "^8.5.35",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^2.6.0",
+    "tailwindcss": "^3.4.18",
+    "tailwindcss-animate": "^1.0.7",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "^19.2.2",
+    "typescript": "5.9.3"
+  }
+}

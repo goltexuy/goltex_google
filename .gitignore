@@ -1,0 +1,30 @@
+# Dependencies & Next.js build
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+
+# Remote VM / home-directory & workspace-only files
+/.android/
+/.bash_logout
+/.bashrc
+/.cache/
+/.config/
+/.gemini/
+/.gitconfig
+/.gradle/
+/.local/
+/.npm/
+/.profile
+/upload/

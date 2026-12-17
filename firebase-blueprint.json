@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Artículo deportivo del catálogo oficial DeporteLibre UY en pesos uruguayos ($U)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único del producto",
+          "maxLength": 100
+        },
+        "slug": {
+          "type": "string",
+          "description": "Slug legible para URL",
+          "maxLength": 140
+        },
+        "title": {
+          "type": "string",
+          "description": "Nombre comercial de la publicación",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "description": "Descripción completa del artículo deportivo",
+          "maxLength": 3000
+        },
+        "category": {
+          "type": "string",
+          "description": "Categoría principal de la tienda",
+          "enum": ["camisetas", "calzado", "indumentaria", "accesorios", "outdoor"]
+        },
+        "subcategory": {
+          "type": "string",
+          "description": "Subcategoría deportiva",
+          "maxLength": 80
+        },
+        "brand": {
+          "type": "string",
+          "description": "Marca del producto",
+          "maxLength": 80
+        },
+        "price": {
+          "type": "number",
+          "description": "Precio actual en pesos uruguayos ($U)"
+        },
+        "originalPrice": {
+          "type": ["number", "null"],
+          "description": "Precio anterior tachado si está en oferta"
+        },
+        "discountPercent": {
+          "type": "number",
+          "description": "Porcentaje de descuento aplicado (0 a 90)"
+        },
+        "installments": {
+          "type": "number",
+          "description": "Cantidad máxima de cuotas sin recargo (hasta 12)"
+        },
+        "isFullShipping": {
+          "type": "boolean",
+          "description": "Indica despacho prioritario Envío Full"
+        },
+        "freeShipping": {
+          "type": "boolean",
+          "description": "Indica envío gratis incluido"
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["nuevo"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "soldCount": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
+        "images": {
+          "type": "array",
+          "description": "Listado de imágenes (rutas locales, HTTPS o data URL comprimida)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "variants": {
+          "type": "array",
+          "description": "Talles disponibles con stock y SKU",
+          "items": {
+            "type": "object",
+            "properties": {
+              "size": { "type": "string" },
+              "stock": { "type": "number" },
+              "sku": { "type": "string" }
+            }
+          }
+        },
+        "specs": {
+          "type": "array",
+          "description": "Ficha técnica del producto",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "value": { "type": "string" }
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "description",
+        "category",
+        "brand",
+        "price",
+        "discountPercent",
+        "installments",
+        "isFullShipping",
+        "freeShipping",
+        "condition",
+        "status",
+        "images",
+        "variants",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "Carrito de compras persistido por usuario autenticado",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "slug": { "type": "string" },
+              "title": { "type": "string" },
+              "category": { "type": "string" },
+              "image": { "type": "string" },
+              "size": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": { "type": "number" }
+            }
+          }
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["ownerId", "items", "updatedAt"]
+    },
+    "Wishlist": {
+      "title": "Wishlist",
+      "description": "Favoritos sincronizados del usuario",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "productIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["ownerId", "productIds", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pedido confirmado con cálculo de envío Uruguay, punto de retiro opcional y seguimiento por etapas",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "buyerEmail": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "buyerPhone": { "type": "string" },
+        "items": { "type": "array" },
+        "shippingMethod": {
+          "type": "string",
+          "enum": ["full_flex", "agencia_interior", "retiro_sucursal"]
+        },
+        "shippingDepartment": { "type": "string" },
+        "shippingAddress": { "type": "string" },
+        "shippingPostalCode": { "type": "string" },
+        "pickupPoint": {
+          "type": ["object", "null"],
+          "properties": {
+            "placeId": { "type": "string" },
+            "name": { "type": "string" },
+            "address": { "type": "string" },
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["credito", "mercado_pago", "debito", "abitab_redpagos"]
+        },
+        "installments": { "type": "number" },
+        "couponCode": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "shippingCost": { "type": "number" },
+        "total": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["confirmada", "preparando", "despachado", "en_camino", "entregado"]
+        },
+        "trackingStage": { "type": "number" },
+        "trackingEvents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stage": { "type": "number" },
+              "title": { "type": "string" },
+              "location": { "type": "string" },
+              "detail": { "type": "string" },
+              "occurredAt": { "type": "string" }
+            }
+          }
+        },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": [
+        "id",
+        "orderCode",
+        "ownerId",
+        "buyerEmail",
+        "buyerName",
+        "items",
+        "shippingMethod",
+        "shippingDepartment",
+        "paymentMethod",
+        "subtotal",
+        "shippingCost",
+        "total",
+        "status",
+        "trackingStage",
+        "trackingEvents",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductQuestion": {
+      "title": "ProductQuestion",
+      "description": "Pregunta pública realizada por un usuario sobre un producto y su respuesta oficial",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "productId": { "type": "string", "maxLength": 100 },
+        "productTitle": { "type": "string", "maxLength": 160 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "question": { "type": "string", "maxLength": 500 },
+        "answer": { "type": "string", "maxLength": 1000 },
+        "answeredAt": { "type": "string" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": [
+        "id",
+        "productId",
+        "productTitle",
+        "ownerId",
+        "authorName",
+        "question",
+        "isPublic",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Catálogo de productos deportivos publicados por el administrador"
+    },
+    "/carts/{userId}": {
+      "schema": "Cart",
+      "description": "Carrito privado del usuario autenticado (userId == ownerId)"
+    },
+    "/wishlists/{userId}": {
+      "schema": "Wishlist",
+      "description": "Favoritos privados del usuario autenticado (userId == ownerId)"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Pedidos persistidos del usuario autenticado; solo modificados por servidor"
+    },
+    "/questions/{questionId}": {
+      "schema": "ProductQuestion",
+      "description": "Preguntas y respuestas públicas por producto"
+    }
+  }
+}
