@@ -162,3 +162,88 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   mercado_pago: "Mercado Pago (saldo o tarjetas)",
   abitab_redpagos: "Efectivo a coordinar (Abitab / RedPagos / retiro)",
 };
+
+export const PERSONALIZATION_FEE = 450;
+
+export const PAYMENT_METHODS_INFO = [
+  {
+    title: "Tarjetas de crédito",
+    subtitle: "Hasta 12 cuotas sin recargo",
+    detail: "Visa, Mastercard, OCA, Cabal, Diners Club y Creditel emitidas en Uruguay.",
+  },
+  {
+    title: "Mercado Pago",
+    subtitle: "Saldo en cuenta o tarjetas asociadas",
+    detail: "Acreditación al instante para agilizar la preparación de tu pedido.",
+  },
+  {
+    title: "Transferencia bancaria o débito",
+    subtitle: "BROU, Itaú, Santander, Scotiabank o BBVA",
+    detail: "Fotos y video reales de tu camiseta antes de transferir.",
+  },
+  {
+    title: "Efectivo a coordinar",
+    subtitle: "Abitab / RedPagos o retiro en Montevideo",
+    detail: "Coordinamos entrega o envío por WhatsApp o Instagram @goltex.uy.",
+  },
+] as const;
+
+export function sanitizeCustomName(val?: string | null): string {
+  return (val || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-ZÁÉÍÓÚÑÜ0-9 .'-]/g, "")
+    .slice(0, 12);
+}
+
+export function sanitizeCustomNumber(val?: string | null): string {
+  return (val || "").replace(/\D/g, "").slice(0, 2);
+}
+
+export function formatPersonalizationLabel(
+  customName?: string | null,
+  customNumber?: string | null
+): string {
+  const name = sanitizeCustomName(customName);
+  const num = sanitizeCustomNumber(customNumber);
+  if (!name && !num) return "";
+  if (name && num) return `${name} #${num}`;
+  if (name) return name;
+  return `#${num}`;
+}
+
+export function getCartLineKey(
+  productId: string,
+  size: string,
+  customName?: string | null,
+  customNumber?: string | null
+): string {
+  const custom = formatPersonalizationLabel(customName, customNumber);
+  return `${productId}__${size}__${custom || "base"}`;
+}
+
+export function getDeliveryPromise(
+  department: string,
+  isImmediate: boolean
+): { headline: string; subtext: string } {
+  const isMetro = department === "Montevideo" || department === "Canelones";
+  if (isImmediate && isMetro) {
+    return {
+      headline: "Entrega en el día o mañana en " + department,
+      subtext: "Cadetería Express GOLTEX.uy o retiro sin costo en Montevideo",
+    };
+  }
+  if (isImmediate) {
+    return {
+      headline: "Despacho Express 24–48 hs a " + department,
+      subtext: "Envío por DAC, Mirtrans o Correo Uruguayo con seguimiento",
+    };
+  }
+  return {
+    headline: isMetro
+      ? "Entrega en 24–48 hs en " + department
+      : "Entrega en 48–72 hs en " + department,
+    subtext: "Envío sin costo desde " + formatUYU(FREE_SHIPPING_THRESHOLD),
+  };
+}
+

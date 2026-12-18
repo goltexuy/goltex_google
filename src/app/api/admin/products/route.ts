@@ -49,6 +49,7 @@ export const ProductInputSchema = z.object({
     })
     .optional(),
   price: z.number().int().min(0).max(500000),
+  costPrice: z.number().int().min(0).max(500000).optional().default(0),
   originalPrice: z.number().int().min(100).max(500000).nullable().optional(),
   installments: z.number().int().min(1).max(12).default(12),
   isFullShipping: z.boolean().default(true),
@@ -96,7 +97,10 @@ export async function GET(req: Request) {
     );
   }
   try {
-    const products = await listProductsServer({ includeArchived: true });
+    const products = await listProductsServer({
+      includeArchived: true,
+      includeCosts: true,
+    });
     return NextResponse.json({ products });
   } catch (err) {
     const message =
@@ -147,7 +151,7 @@ export async function POST(req: Request) {
       ? Math.min(90, Math.round(((orig - data.price) / orig) * 100))
       : 0;
 
-    const product: Product = {
+    const publicProduct: Product = {
       id: docRef.id,
       slug,
       title: data.title,
@@ -163,10 +167,11 @@ export async function POST(req: Request) {
         secondaryColor: "#FFFFFF",
         accentColor: "#24B3F0",
         pattern: data.category === "retro" ? "collar-trim" : "solid",
-        crestLabel: (data.team || data.brand || "GOL")
-          .replace(/[^A-Za-z0-9]/g, "")
-          .slice(0, 3)
-          .toUpperCase() || "GOL",
+        crestLabel:
+          (data.team || data.brand || "GOL")
+            .replace(/[^A-Za-z0-9]/g, "")
+            .slice(0, 3)
+            .toUpperCase() || "GOL",
         stars: 0,
       },
       price: data.price,
@@ -188,8 +193,19 @@ export async function POST(req: Request) {
       updatedAt: now,
     };
 
-    await docRef.set(product);
-    return NextResponse.json({ product }, { status: 201 });
+    const batch = adminDb.batch();
+    batch.set(docRef, publicProduct);
+    batch.set(adminDb.collection("product_costs").doc(docRef.id), {
+      productId: docRef.id,
+      costPrice: data.costPrice,
+      updatedAt: now,
+    });
+    await batch.commit();
+
+    return NextResponse.json(
+      { product: { ...publicProduct, costPrice: data.costPrice } },
+      { status: 201 }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Error al crear el producto.";

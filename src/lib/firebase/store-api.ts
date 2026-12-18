@@ -134,10 +134,12 @@ export async function saveCartClient(
       ...headers,
     },
     body: JSON.stringify({
-      items: items.slice(0, 30).map(({ productId, size, quantity }) => ({
-        productId,
-        size,
-        quantity,
+      items: items.slice(0, 30).map((item) => ({
+        productId: item.productId,
+        size: item.size,
+        quantity: item.quantity,
+        customName: item.customName || "",
+        customNumber: item.customNumber || "",
       })),
     }),
   });
@@ -206,3 +208,48 @@ export function subscribeUserOrders(
     (err) => handleFirestoreError(err, OperationType.LIST, "orders")
   );
 }
+
+export async function fetchProfileClient(): Promise<
+  import("@/types/store").UserProfile | null
+> {
+  const headers = await getAuthHeaders();
+  if (!headers.Authorization) return null;
+  const res = await fetch("/api/profile", { headers, cache: "no-store" });
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => ({}))) as {
+    profile?: import("@/types/store").UserProfile;
+  };
+  return data.profile ?? null;
+}
+
+export async function saveProfileClient(payload: {
+  name: string;
+  phone: string;
+  documentId: string;
+  department: string;
+  locality: string;
+  streetAddress: string;
+  postalCode: string;
+}): Promise<import("@/types/store").UserProfile> {
+  const headers = await getAuthHeaders();
+  if (!headers.Authorization) {
+    throw new Error("Debés iniciar sesión para guardar tu perfil.");
+  }
+  const res = await fetch("/api/profile", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    profile?: import("@/types/store").UserProfile;
+    error?: string;
+  };
+  if (!res.ok || !data.profile) {
+    throw new Error(data.error || "No pudimos guardar tus datos.");
+  }
+  return data.profile;
+}
+

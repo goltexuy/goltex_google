@@ -17,14 +17,22 @@ export async function GET(
     );
   }
   const { id } = await context.params;
-  const snap = await adminDb.collection("products").doc(id).get();
+  const [snap, costSnap] = await Promise.all([
+    adminDb.collection("products").doc(id).get(),
+    adminDb.collection("product_costs").doc(id).get(),
+  ]);
   if (!snap.exists) {
     return NextResponse.json(
       { error: "Producto no encontrado." },
       { status: 404 }
     );
   }
-  return NextResponse.json({ product: snap.data() as Product });
+  const { costPrice: _legacyCost, ...publicProduct } = snap.data() as Product;
+  const costPrice = Math.max(
+    0,
+    Math.round(Number(costSnap.data()?.costPrice) || 0)
+  );
+  return NextResponse.json({ product: { ...publicProduct, costPrice } });
 }
 
 export async function PATCH(
@@ -41,7 +49,11 @@ export async function PATCH(
 
   const { id } = await context.params;
   const docRef = adminDb.collection("products").doc(id);
-  const existing = await docRef.get();
+  const costRef = adminDb.collection("product_costs").doc(id);
+  const [existing, existingCost] = await Promise.all([
+    docRef.get(),
+    costRef.get(),
+  ]);
   if (!existing.exists) {
     return NextResponse.json(
       { error: "Producto no encontrado." },
@@ -67,32 +79,51 @@ export async function PATCH(
     );
   }
 
-  const prev = existing.data() as Product;
-  const patch = parsed.data;
-  const nextPrice = patch.price ?? prev.price;
+  const { costPrice: _legacyCost, ...prevPublic } = existing.data() as Product;
+  const { costPrice: costPatch, ...publicPatch } = parsed.data;
+  const nextPrice = publicPatch.price ?? prevPublic.price;
   const nextOrigRaw =
-    patch.originalPrice !== undefined ? patch.originalPrice : prev.originalPrice;
+    publicPatch.originalPrice !== undefined
+      ? publicPatch.originalPrice
+      : prevPublic.originalPrice;
   const nextOrig =
     nextPrice > 0 && nextOrigRaw && nextOrigRaw > nextPrice ? nextOrigRaw : null;
   const discountPercent = nextOrig
     ? Math.min(90, Math.round(((nextOrig - nextPrice) / nextOrig) * 100))
     : 0;
+  const nextCostPrice = Math.max(
+    0,
+    Math.round(
+      costPatch ?? (Number(existingCost.data()?.costPrice) || 0)
+    )
+  );
+  const now = new Date().toISOString();
 
-  const updated: Product = {
-    ...prev,
-    ...patch,
+  const publicUpdated: Product = {
+    ...prevPublic,
+    ...publicPatch,
     price: nextPrice,
     originalPrice: nextOrig,
     discountPercent,
     freeShipping:
-      patch.freeShipping !== undefined
-        ? patch.freeShipping || nextPrice >= 3900
-        : prev.freeShipping || nextPrice >= 3900,
-    updatedAt: new Date().toISOString(),
+      publicPatch.freeShipping !== undefined
+        ? publicPatch.freeShipping || nextPrice >= 3900
+        : prevPublic.freeShipping || nextPrice >= 3900,
+    updatedAt: now,
   };
 
-  await docRef.set(updated);
-  return NextResponse.json({ product: updated });
+  const batch = adminDb.batch();
+  batch.set(docRef, publicUpdated);
+  batch.set(costRef, {
+    productId: id,
+    costPrice: nextCostPrice,
+    updatedAt: now,
+  });
+  await batch.commit();
+
+  return NextResponse.json({
+    product: { ...publicUpdated, costPrice: nextCostPrice },
+  });
 }
 
 export async function DELETE(
@@ -107,6 +138,9 @@ export async function DELETE(
     );
   }
   const { id } = await context.params;
-  await adminDb.collection("products").doc(id).delete();
+  const batch = adminDb.batch();
+  batch.delete(adminDb.collection("products").doc(id));
+  batch.delete(adminDb.collection("product_costs").doc(id));
+  await batch.commit();
   return NextResponse.json({ deleted: true });
 }

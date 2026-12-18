@@ -54,6 +54,8 @@ export default function OrdersPage() {
           size: item.size,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
+          ...(item.customName ? { customName: item.customName } : {}),
+          ...(item.customNumber ? { customNumber: item.customNumber } : {}),
         })),
         false
       );

@@ -2,7 +2,7 @@
   "entities": {
     "Product": {
       "title": "Product",
-      "description": "Artículo deportivo del catálogo oficial DeporteLibre UY en pesos uruguayos ($U)",
+      "description": "Camiseta de fútbol del catálogo oficial GOLTEX.uy en pesos uruguayos ($U)",
       "type": "object",
       "properties": {
         "id": {
@@ -22,13 +22,13 @@
         },
         "description": {
           "type": "string",
-          "description": "Descripción completa del artículo deportivo",
+          "description": "Descripción completa de la camiseta",
           "maxLength": 3000
         },
         "category": {
           "type": "string",
           "description": "Categoría principal de la tienda",
-          "enum": ["camisetas", "calzado", "indumentaria", "accesorios", "outdoor"]
+          "enum": ["futbol-uruguayo", "selecciones", "clubes-europeos", "retro"]
         },
         "subcategory": {
           "type": "string",
@@ -39,6 +39,24 @@
           "type": "string",
           "description": "Marca del producto",
           "maxLength": 80
+        },
+        "team": {
+          "type": "string",
+          "description": "Club o selección",
+          "maxLength": 80
+        },
+        "season": {
+          "type": "string",
+          "description": "Temporada o año",
+          "maxLength": 40
+        },
+        "version": {
+          "type": "string",
+          "enum": ["Hincha (Stadium)", "Jugador (Authentic)"]
+        },
+        "visualSpec": {
+          "type": "object",
+          "description": "Especificación visual vectorial de respaldo"
         },
         "price": {
           "type": "number",
@@ -58,7 +76,7 @@
         },
         "isFullShipping": {
           "type": "boolean",
-          "description": "Indica despacho prioritario Envío Full"
+          "description": "Indica despacho prioritario GOLTEX Express"
         },
         "freeShipping": {
           "type": "boolean",
@@ -162,7 +180,9 @@
               "image": { "type": "string" },
               "size": { "type": "string" },
               "quantity": { "type": "number" },
-              "unitPrice": { "type": "number" }
+              "unitPrice": { "type": "number" },
+              "customName": { "type": "string", "maxLength": 14 },
+              "customNumber": { "type": "string", "maxLength": 3 }
             }
           }
         },
@@ -204,7 +224,24 @@
         "buyerEmail": { "type": "string" },
         "buyerName": { "type": "string" },
         "buyerPhone": { "type": "string" },
-        "items": { "type": "array" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "slug": { "type": "string" },
+              "title": { "type": "string" },
+              "category": { "type": "string" },
+              "image": { "type": "string" },
+              "size": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": { "type": "number" },
+              "customName": { "type": "string", "maxLength": 14 },
+              "customNumber": { "type": "string", "maxLength": 3 }
+            }
+          }
+        },
         "shippingMethod": {
           "type": "string",
           "enum": ["full_flex", "agencia_interior", "retiro_sucursal"]
@@ -299,12 +336,192 @@
         "isPublic",
         "createdAt"
       ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado y dirección predeterminada de envío en Uruguay del usuario autenticado",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "documentId": { "type": "string", "maxLength": 30 },
+        "department": { "type": "string", "maxLength": 60 },
+        "locality": { "type": "string", "maxLength": 100 },
+        "streetAddress": { "type": "string", "maxLength": 200 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "email", "name", "department", "updatedAt"]
+    },
+    "HeroBanner": {
+      "title": "HeroBanner",
+      "description": "Diapositiva promocional dinámica para el carrusel principal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kicker": { "type": "string" },
+        "headline": { "type": "string" },
+        "subheadline": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "filterCategory": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "accentColor": { "type": "string" },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "startsAt": { "type": ["string", "null"] },
+        "endsAt": { "type": ["string", "null"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "headline", "isActive", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "SiteCampaign": {
+      "title": "SiteCampaign",
+      "description": "Campaña, barra de alerta o sorteo interactivo administrable",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["modal", "alert", "raffle"] },
+        "badge": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "bodyText": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "ctaUrl": { "type": "string" },
+        "accentColor": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "showOnce": { "type": "boolean" },
+        "allowRegistration": { "type": "boolean" },
+        "requireInstagram": { "type": "boolean" },
+        "requirePhone": { "type": "boolean" },
+        "prizeSummary": { "type": "string" },
+        "startsAt": { "type": ["string", "null"] },
+        "endsAt": { "type": ["string", "null"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "type", "title", "isActive", "createdAt", "updatedAt"]
+    },
+    "CampaignRegistration": {
+      "title": "CampaignRegistration",
+      "description": "Inscripción de participante en campaña o sorteo con PII restringida a administración",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "campaignId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "instagram": { "type": "string" },
+        "department": { "type": "string" },
+        "notes": { "type": "string" },
+        "isWinner": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "campaignId", "name", "email", "department", "isWinner", "createdAt"]
+    },
+    "ManualSale": {
+      "title": "ManualSale",
+      "description": "Venta omnicanal registrada por administración con cálculo de costo y margen neto",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "saleCode": { "type": "string" },
+        "saleDate": { "type": "string" },
+        "salesChannel": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "buyerPhone": { "type": "string" },
+        "buyerEmail": { "type": "string" },
+        "buyerDepartment": { "type": "string" },
+        "buyerAddress": { "type": "string" },
+        "buyerInstagram": { "type": "string" },
+        "buyerFacebook": { "type": "string" },
+        "buyerTiktok": { "type": "string" },
+        "buyerNotes": { "type": "string" },
+        "shippingCost": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "totalRevenue": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "saleCode", "saleDate", "salesChannel", "totalRevenue", "totalCost", "netProfit", "items", "createdAt", "updatedAt"]
+    },
+    "OwnerArticle": {
+      "title": "OwnerArticle",
+      "description": "Matriz interna de costos y precios del propietario sincronizada contra catálogo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "price", "costPrice", "isActive", "createdAt", "updatedAt"]
+    },
+    "SocialMetric": {
+      "title": "SocialMetric",
+      "description": "Registro periódico de métricas sociales e inversión en pauta",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "platform": { "type": "string" },
+        "periodLabel": { "type": "string" },
+        "recordedAt": { "type": "string" },
+        "followers": { "type": "number" },
+        "reach": { "type": "number" },
+        "interactions": { "type": "number" },
+        "inquiries": { "type": "number" },
+        "adSpend": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "platform", "periodLabel", "recordedAt", "createdAt"]
+    },
+    "InstagramAnalyticsRecord": {
+      "title": "InstagramAnalyticsRecord",
+      "description": "Registros de publicaciones, series diarias y resumen de cuenta para el módulo Instagram AI",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["post", "daily", "snapshot"] },
+        "id": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["kind"]
+    },
+    "ProductCost": {
+      "title": "ProductCost",
+      "description": "Costo mayorista confidencial por producto; aislado de productos públicos y accesible solo para administración",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 100 },
+        "costPrice": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["productId", "costPrice", "updatedAt"]
     }
   },
   "firestore": {
     "/products/{productId}": {
       "schema": "Product",
-      "description": "Catálogo de productos deportivos publicados por el administrador"
+      "description": "Catálogo público de camisetas publicadas por el administrador"
+    },
+    "/product_costs/{productId}": {
+      "schema": "ProductCost",
+      "description": "Costos mayoristas confidenciales por producto; lectura exclusiva admin"
     },
     "/carts/{userId}": {
       "schema": "Cart",
@@ -321,6 +538,38 @@
     "/questions/{questionId}": {
       "schema": "ProductQuestion",
       "description": "Preguntas y respuestas públicas por producto"
+    },
+    "/profiles/{userId}": {
+      "schema": "UserProfile",
+      "description": "Perfil privado y dirección predeterminada del comprador (userId == ownerId)"
+    },
+    "/hero_banners/{bannerId}": {
+      "schema": "HeroBanner",
+      "description": "Banners promocionales del carrusel principal"
+    },
+    "/site_campaigns/{campaignId}": {
+      "schema": "SiteCampaign",
+      "description": "Campañas emergentes, alertas globales y sorteos"
+    },
+    "/campaign_registrations/{registrationId}": {
+      "schema": "CampaignRegistration",
+      "description": "Inscripciones privadas a campañas y sorteos; lectura exclusiva admin"
+    },
+    "/manual_sales/{saleId}": {
+      "schema": "ManualSale",
+      "description": "Ventas omnicanal manuales con márgenes internos; lectura exclusiva admin"
+    },
+    "/owner_articles/{articleId}": {
+      "schema": "OwnerArticle",
+      "description": "Artículos y costos internos del propietario; lectura exclusiva admin"
+    },
+    "/social_metrics/{metricId}": {
+      "schema": "SocialMetric",
+      "description": "Histórico de métricas sociales y pauta; lectura exclusiva admin"
+    },
+    "/instagram_analytics/{docId}": {
+      "schema": "InstagramAnalyticsRecord",
+      "description": "Datasets cargados para análisis de Instagram AI; lectura exclusiva admin"
     }
   }
 }

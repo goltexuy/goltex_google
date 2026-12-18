@@ -89,16 +89,39 @@ function sortProductsCatalog(items: Product[]): Product[] {
   });
 }
 
+function stripInternalCost(product: Product): Product {
+  const { costPrice: _internalCost, ...publicProduct } = product;
+  return publicProduct;
+}
+
+export async function getProductCostsMapServer(): Promise<Map<string, number>> {
+  const snap = await adminDb.collection("product_costs").get();
+  const map = new Map<string, number>();
+  for (const d of snap.docs) {
+    const raw = d.data() as { costPrice?: unknown };
+    map.set(d.id, Math.max(0, Math.round(Number(raw.costPrice) || 0)));
+  }
+  return map;
+}
+
 export async function listProductsServer(options?: {
   includeArchived?: boolean;
+  includeCosts?: boolean;
 }): Promise<Product[]> {
   await ensureCatalogSeeded();
-  const snap = await adminDb.collection("products").get();
-  const items = snap.docs.map((d) => d.data() as Product);
-  const filtered = options?.includeArchived
-    ? items
-    : items.filter((p) => p.status === "active");
-  return sortProductsCatalog(filtered);
+  const [snap, costsMap] = await Promise.all([
+    adminDb.collection("products").get(),
+    options?.includeCosts
+      ? getProductCostsMapServer()
+      : Promise.resolve<Map<string, number> | null>(null),
+  ]);
+  const items = snap.docs
+    .map((d) => stripInternalCost(d.data() as Product))
+    .filter((p) => (options?.includeArchived ? true : p.status === "active"))
+    .map((p) =>
+      costsMap ? { ...p, costPrice: costsMap.get(p.id) ?? 0 } : p
+    );
+  return sortProductsCatalog(items);
 }
 
 export async function getProductServer(
@@ -107,7 +130,7 @@ export async function getProductServer(
   await ensureCatalogSeeded();
   const byId = await adminDb.collection("products").doc(idOrSlug).get();
   if (byId.exists) {
-    return byId.data() as Product;
+    return stripInternalCost(byId.data() as Product);
   }
   const bySlug = await adminDb
     .collection("products")
@@ -115,7 +138,7 @@ export async function getProductServer(
     .limit(1)
     .get();
   if (!bySlug.empty) {
-    return bySlug.docs[0].data() as Product;
+    return stripInternalCost(bySlug.docs[0].data() as Product);
   }
   return null;
 }

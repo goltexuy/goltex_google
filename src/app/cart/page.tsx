@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
@@ -24,8 +24,10 @@ import {
   calculateCouponDiscount,
   COUPON_LIST,
   formatInstallment,
+  formatPersonalizationLabel,
   formatUYU,
   FREE_SHIPPING_THRESHOLD,
+  getCartLineKey,
   getShippingQuotes,
   PAYMENT_METHOD_LABELS,
   URUGUAY_DEPARTMENTS,
@@ -43,10 +45,14 @@ export default function CartCheckoutPage() {
   const router = useRouter();
   const {
     user,
+    userProfile,
     cart,
     cartSubtotal,
     department,
     setDepartment,
+    appliedCoupon: storeCoupon,
+    applyCoupon: storeApplyCoupon,
+    removeCoupon: storeRemoveCoupon,
     updateCartQty,
     removeFromCart,
     clearCart,
@@ -55,8 +61,8 @@ export default function CartCheckoutPage() {
   } = useStore();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [couponInput, setCouponInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponInput, setCouponInput] = useState(storeCoupon || "");
+  const [appliedCoupon, setAppliedCoupon] = useState(storeCoupon || "");
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [shippingMethod, setShippingMethod] =
@@ -67,6 +73,26 @@ export default function CartCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("credito");
   const [installments, setInstallments] = useState<number>(12);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (storeCoupon && !appliedCoupon) {
+      setAppliedCoupon(storeCoupon);
+      setCouponInput(storeCoupon);
+    }
+  }, [storeCoupon, appliedCoupon]);
+
+  useEffect(() => {
+    if (!userProfile) return;
+    setBuyerName((prev) => prev || userProfile.name || "");
+    setBuyerPhone((prev) => prev || userProfile.phone || "");
+    setShippingAddress((prev) =>
+      prev ||
+      [userProfile.streetAddress, userProfile.locality]
+        .filter(Boolean)
+        .join(" · ")
+    );
+    setShippingPostalCode((prev) => prev || userProfile.postalCode || "");
+  }, [userProfile]);
 
   const couponCalc = useMemo(
     () => calculateCouponDiscount(appliedCoupon, cartSubtotal),
@@ -105,7 +131,9 @@ export default function CartCheckoutPage() {
     setCouponInput(res.appliedCode);
     setAppliedCoupon(res.appliedCode);
     if (res.appliedCode) {
-      toast.success(`Cupón ${res.appliedCode} aplicado.`);
+      storeApplyCoupon(res.appliedCode);
+    } else {
+      storeRemoveCoupon();
     }
   };
 
@@ -117,8 +145,8 @@ export default function CartCheckoutPage() {
   const handleContinueToShipping = async () => {
     const signed = await ensureSignedIn();
     if (!signed) return;
-    if (!buyerName && signed.displayName) {
-      setBuyerName(signed.displayName);
+    if (!buyerName && (userProfile?.name || signed.displayName)) {
+      setBuyerName(userProfile?.name || signed.displayName || "");
     }
     setStep(2);
   };
@@ -173,6 +201,8 @@ export default function CartCheckoutPage() {
             productId: c.productId,
             size: c.size,
             quantity: c.quantity,
+            customName: c.customName || "",
+            customNumber: c.customNumber || "",
           })),
         }),
       });
@@ -184,6 +214,7 @@ export default function CartCheckoutPage() {
         toast.error(data.error || "No pudimos confirmar tu compra.");
         return;
       }
+      storeRemoveCoupon();
       await clearCart();
       await refreshProducts();
       toast.success(`¡Compra confirmada! Código ${data.order.orderCode}`);
@@ -310,87 +341,114 @@ export default function CartCheckoutPage() {
                 </div>
 
                 <div className="divide-y divide-black/[0.05]">
-                  {cart.map((item) => (
-                    <div
-                      key={`${item.productId}-${item.size}`}
-                      className="flex flex-wrap items-center gap-4 py-4"
-                    >
-                      <div className="size-20 shrink-0 overflow-hidden rounded-xl">
-                        <JerseyVisual
-                          product={{
-                            id: item.productId,
-                            title: item.title,
-                            images: item.image ? [item.image] : [],
-                          }}
-                          imgClassName="p-1.5"
-                        />
-                      </div>
-                      <div className="min-w-[180px] flex-1">
-                        <Link
-                          href={`/${item.category}/${item.slug}`}
-                          className="text-sm font-bold text-[#0B0D11] hover:text-[#0077C2]"
-                        >
-                          {item.title}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-neutral-500">
-                          Talle: <strong className="text-[#0B0D11]">{item.size}</strong>
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void removeFromCart(item.productId, item.size)
-                          }
-                          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-red-600"
-                        >
-                          <Trash2 className="size-3.5" />
-                          Eliminar
-                        </button>
-                      </div>
+                  {cart.map((item) => {
+                    const dorsal = formatPersonalizationLabel(
+                      item.customName,
+                      item.customNumber
+                    );
+                    return (
+                      <div
+                        key={getCartLineKey(
+                          item.productId,
+                          item.size,
+                          item.customName,
+                          item.customNumber
+                        )}
+                        className="flex flex-wrap items-center gap-4 py-4"
+                      >
+                        <div className="size-20 shrink-0 overflow-hidden rounded-xl">
+                          <JerseyVisual
+                            product={{
+                              id: item.productId,
+                              title: item.title,
+                              images: item.image ? [item.image] : [],
+                            }}
+                            imgClassName="p-1.5"
+                          />
+                        </div>
+                        <div className="min-w-[180px] flex-1">
+                          <Link
+                            href={`/${item.category}/${item.slug}`}
+                            className="text-sm font-bold text-[#0B0D11] hover:text-[#0077C2]"
+                          >
+                            {item.title}
+                          </Link>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                            <span>
+                              Talle: <strong className="text-[#0B0D11]">{item.size}</strong>
+                            </span>
+                            {dorsal && (
+                              <span className="rounded-md bg-[#E0F4FD] px-2 py-0.5 text-[11px] font-bold text-[#0077C2]">
+                                Dorso: {dorsal}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void removeFromCart(
+                                item.productId,
+                                item.size,
+                                item.customName,
+                                item.customNumber
+                              )
+                            }
+                            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-red-600"
+                          >
+                            <Trash2 className="size-3.5" />
+                            Eliminar
+                          </button>
+                        </div>
 
-                      <div className="flex items-center gap-2 rounded-xl border border-neutral-200 px-2 py-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void updateCartQty(
-                              item.productId,
-                              item.size,
-                              item.quantity - 1
-                            )
-                          }
-                          className="grid size-7 place-items-center rounded-lg hover:bg-neutral-100"
-                          aria-label="Restar unidad"
-                        >
-                          <Minus className="size-3.5" />
-                        </button>
-                        <span className="w-6 text-center font-display text-sm font-bold tabular">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void updateCartQty(
-                              item.productId,
-                              item.size,
-                              item.quantity + 1
-                            )
-                          }
-                          className="grid size-7 place-items-center rounded-lg hover:bg-neutral-100"
-                          aria-label="Sumar unidad"
-                        >
-                          <Plus className="size-3.5" />
-                        </button>
-                      </div>
+                        <div className="flex items-center gap-2 rounded-xl border border-neutral-200 px-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateCartQty(
+                                item.productId,
+                                item.size,
+                                item.quantity - 1,
+                                item.customName,
+                                item.customNumber
+                              )
+                            }
+                            className="grid size-7 place-items-center rounded-lg hover:bg-neutral-100"
+                            aria-label="Restar unidad"
+                          >
+                            <Minus className="size-3.5" />
+                          </button>
+                          <span className="w-6 text-center font-display text-sm font-bold tabular">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateCartQty(
+                                item.productId,
+                                item.size,
+                                item.quantity + 1,
+                                item.customName,
+                                item.customNumber
+                              )
+                            }
+                            className="grid size-7 place-items-center rounded-lg hover:bg-neutral-100"
+                            aria-label="Sumar unidad"
+                          >
+                            <Plus className="size-3.5" />
+                          </button>
+                        </div>
 
-                      <div className="w-28 text-right">
-                        <p className="font-display text-base font-bold text-[#0B0D11] tabular">
-                          {formatUYU(item.unitPrice * item.quantity)}
-                        </p>
-                        <p className="text-[11px] text-neutral-500 tabular">
-                          {formatUYU(item.unitPrice)} c/u
-                        </p>
+                        <div className="w-28 text-right">
+                          <p className="font-display text-base font-bold text-[#0B0D11] tabular">
+                            {formatUYU(item.unitPrice * item.quantity)}
+                          </p>
+                          <p className="text-[11px] text-neutral-500 tabular">
+                            {formatUYU(item.unitPrice)} c/u
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </m.div>
             )}

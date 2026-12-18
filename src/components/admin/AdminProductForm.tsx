@@ -74,6 +74,9 @@ export function AdminProductForm({ initial }: { initial?: Product }) {
   const [price, setPrice] = useState(
     initial !== undefined ? String(initial.price) : "2200"
   );
+  const [costPrice, setCostPrice] = useState(
+    initial?.costPrice !== undefined ? String(initial.costPrice) : "0"
+  );
   const [originalPrice, setOriginalPrice] = useState(
     initial?.originalPrice ? String(initial.originalPrice) : ""
   );
@@ -177,6 +180,7 @@ export function AdminProductForm({ initial }: { initial?: Product }) {
         season: season.trim() || undefined,
         version,
         price: Math.round(numericPrice),
+        costPrice: Math.max(0, Math.round(Number(costPrice) || 0)),
         originalPrice: originalPrice ? Math.round(Number(originalPrice)) : null,
         installments: Number(installments),
         isFullShipping,
@@ -337,6 +341,19 @@ export function AdminProductForm({ initial }: { initial?: Product }) {
             min={0}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+            className="h-10 w-full rounded-xl border border-neutral-300 px-3 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-neutral-700">
+            Costo de mercadería ($U, uso interno)
+          </label>
+          <input
+            type="number"
+            min={0}
+            value={costPrice}
+            onChange={(e) => setCostPrice(e.target.value)}
             className="h-10 w-full rounded-xl border border-neutral-300 px-3 text-sm"
           />
         </div>

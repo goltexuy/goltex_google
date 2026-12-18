@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Package,
   Plus,
-  Shield,
   ShoppingBag,
   Trash2,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import { useStore } from "@/context/StoreProvider";
 import { getAuthHeaders } from "@/lib/firebase/store-api";
 import { formatUYU } from "@/lib/uruguay/shipping";
 import { JerseyVisual } from "@/components/store/JerseyVisual";
+import { AdminPageShell } from "@/components/admin/AdminPageShell";
 import { EASE_OUT } from "@/lib/motion";
 import {
   CATEGORY_LABELS,
@@ -45,8 +45,7 @@ function getDefaultStageDraft(order: Order) {
 }
 
 export default function AdminDashboardPage() {
-  const { user, authLoading, isAdmin, ensureSignedIn, refreshProducts } =
-    useStore();
+  const { user, isAdmin, refreshProducts } = useStore();
 
   const [tab, setTab] = useState<"products" | "orders" | "questions">(
     "products"
@@ -202,79 +201,13 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="mx-auto max-w-[1100px] p-6">
-        <div className="h-64 animate-pulse rounded-2xl bg-white" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-[680px] px-4 py-14 text-center">
-        <div className="rounded-2xl border border-black/[0.07] bg-white p-8 shadow-float">
-          <Shield className="mx-auto size-11 text-[#0077C2]" />
-          <h1 className="mt-3 font-display text-xl font-bold text-[#0B0D11]">
-            Panel Administrador de GOLTEX.uy
-          </h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Iniciá sesión con la cuenta administradora autorizada para gestionar catálogo, pedidos y consultas.
-          </p>
-          <button
-            type="button"
-            onClick={() => void ensureSignedIn()}
-            className="press mt-5 rounded-xl bg-[#0B0D11] px-5 py-2.5 text-sm font-bold text-white hover:bg-neutral-800"
-          >
-            Ingresar con Google
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="mx-auto max-w-[680px] px-4 py-14 text-center">
-        <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-float">
-          <Shield className="mx-auto size-11 text-red-600" />
-          <h1 className="mt-3 font-display text-xl font-bold text-[#0B0D11]">
-            Acceso restringido
-          </h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Tu cuenta ({user.email}) tiene permisos de comprador. Solo la cuenta administradora autorizada puede gestionar la tienda.
-          </p>
-          <Link
-            href="/"
-            className="press mt-5 inline-block rounded-xl bg-[#0B0D11] px-5 py-2.5 text-sm font-bold text-white"
-          >
-            Volver a la tienda
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const pendingQuestionsCount = questions.filter((q) => !q.answer).length;
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-6 px-4 py-7 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-white p-5 shadow-float">
-        <div>
-          <div className="flex items-center gap-3">
-            <img
-              src="/logos/logo_horizontal_texto_negro.webp"
-              alt="GOLTEX.uy"
-              className="h-8 w-auto object-contain"
-            />
-            <h1 className="font-display text-lg font-bold text-[#0B0D11] sm:text-xl">
-              Panel Administrador
-            </h1>
-          </div>
-          <p className="mt-1 text-xs text-neutral-500">
-            Sesión verificada: {user.email}
-          </p>
-        </div>
+    <AdminPageShell
+      title="Catálogo, Pedidos y Consultas"
+      subtitle="Administrá camisetas, stock por talle, etapas de envío y respuestas públicas"
+      actions={
         <Link
           href="/admin/products/create"
           className="press inline-flex items-center gap-1.5 rounded-xl bg-[#0B0D11] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-neutral-800"
@@ -282,8 +215,8 @@ export default function AdminDashboardPage() {
           <Plus className="size-4 text-[#24B3F0]" />
           Nuevo producto
         </Link>
-      </div>
-
+      }
+    >
       {/* Tabs */}
       <div className="flex flex-wrap gap-1.5 rounded-xl border border-black/[0.06] bg-white p-1.5 shadow-float w-fit">
         {[
@@ -621,6 +554,6 @@ export default function AdminDashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminPageShell>
   );
 }

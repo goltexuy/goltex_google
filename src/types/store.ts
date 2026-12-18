@@ -43,6 +43,7 @@ export interface Product {
   version?: JerseyVersion;
   visualSpec?: JerseyVisualSpec;
   price: number;
+  costPrice?: number;
   originalPrice: number | null;
   discountPercent: number;
   installments: number;
@@ -70,6 +71,8 @@ export interface CartItem {
   size: string;
   quantity: number;
   unitPrice: number;
+  customName?: string;
+  customNumber?: string;
 }
 
 export interface PickupPoint {
@@ -113,6 +116,8 @@ export interface OrderItemSnapshot {
   size: string;
   quantity: number;
   unitPrice: number;
+  customName?: string;
+  customNumber?: string;
 }
 
 export interface Order {
@@ -153,6 +158,174 @@ export interface ProductQuestion {
   answeredAt: string;
   isPublic: boolean;
   createdAt: string;
+}
+
+export interface UserProfile {
+  ownerId: string;
+  email: string;
+  name: string;
+  phone: string;
+  documentId: string;
+  department: string;
+  locality: string;
+  streetAddress: string;
+  postalCode: string;
+  updatedAt: string;
+}
+
+export interface HeroBanner {
+  id: string;
+  kicker: string;
+  headline: string;
+  subheadline: string;
+  ctaLabel: string;
+  filterCategory: string;
+  targetUrl: string;
+  imageUrl: string;
+  accentColor: string;
+  sortOrder: number;
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CampaignType = "modal" | "alert" | "raffle";
+
+export interface SiteCampaign {
+  id: string;
+  type: CampaignType;
+  badge: string;
+  title: string;
+  subtitle: string;
+  bodyText: string;
+  imageUrl: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  accentColor: string;
+  isActive: boolean;
+  showOnce: boolean;
+  allowRegistration: boolean;
+  requireInstagram: boolean;
+  requirePhone: boolean;
+  prizeSummary: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  registrationsCount?: number;
+}
+
+export interface CampaignRegistration {
+  id: string;
+  campaignId: string;
+  name: string;
+  email: string;
+  phone: string;
+  instagram: string;
+  department: string;
+  notes: string;
+  isWinner: boolean;
+  createdAt: string;
+}
+
+export interface ManualSaleItem {
+  productId: string | null;
+  productTitle: string;
+  team: string;
+  size: string;
+  quantity: number;
+  unitPrice: number;
+  unitCost: number;
+  customLabel?: string;
+}
+
+export interface ManualSale {
+  id: string;
+  saleCode: string;
+  saleDate: string;
+  salesChannel: string;
+  paymentMethod: string;
+  status: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerEmail: string;
+  buyerDepartment: string;
+  buyerAddress: string;
+  buyerInstagram: string;
+  buyerFacebook: string;
+  buyerTiktok: string;
+  buyerNotes: string;
+  shippingCost: number;
+  discountAmount: number;
+  subtotal: number;
+  totalRevenue: number;
+  totalCost: number;
+  netProfit: number;
+  items: ManualSaleItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OwnerArticle {
+  id: string;
+  name: string;
+  price: number;
+  costPrice: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SocialMetric {
+  id: string;
+  platform: string;
+  periodLabel: string;
+  recordedAt: string;
+  followers: number;
+  reach: number;
+  interactions: number;
+  inquiries: number;
+  adSpend: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface InstagramPostRecord {
+  id: string;
+  publishedAt: string;
+  tipoMedia: string;
+  captionSummary: string;
+  alcance: number;
+  vistas: number;
+  visitasPerfil: number;
+  guardados: number;
+  interacciones: number;
+  seguidoresNuevos: number;
+}
+
+export interface InstagramDailyRecord {
+  id: string;
+  dateLabel: string;
+  accountsReached: number;
+  views: number;
+  profileVisits: number;
+  contentInteractions: number;
+  follows: number;
+  unfollows: number;
+  activeFollowers: number;
+}
+
+export interface InstagramAccountSnapshot {
+  periodLabel: string;
+  followers: number;
+  reach: number;
+  nonFollowerReach: number;
+  views: number;
+  profileVisits: number;
+  interactions: number;
+  updatedAt: string;
 }
 
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {

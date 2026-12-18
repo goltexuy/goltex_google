@@ -5,6 +5,9 @@ import { ensureCatalogSeeded } from "@/lib/catalog/server-catalog";
 import {
   calculateCouponDiscount,
   computeShippingCostServer,
+  PERSONALIZATION_FEE,
+  sanitizeCustomName,
+  sanitizeCustomNumber,
   URUGUAY_DEPARTMENTS,
 } from "@/lib/uruguay/shipping";
 import type { Order, OrderItemSnapshot, Product } from "@/types/store";
@@ -52,6 +55,8 @@ const CreateOrderSchema = z.object({
         productId: z.string().trim().min(1).max(100),
         size: z.string().trim().min(1).max(30),
         quantity: z.number().int().min(1).max(20),
+        customName: z.string().trim().max(24).optional().default(""),
+        customNumber: z.string().trim().max(8).optional().default(""),
       })
     )
     .min(1, "Tu carrito está vacío.")
@@ -177,7 +182,12 @@ export async function POST(req: Request) {
         product.variants = updatedVariants;
         product.soldCount += item.quantity;
 
-        subtotal += product.price * item.quantity;
+        const customName = sanitizeCustomName(item.customName);
+        const customNumber = sanitizeCustomNumber(item.customNumber);
+        const unitPrice =
+          product.price + (customName || customNumber ? PERSONALIZATION_FEE : 0);
+
+        subtotal += unitPrice * item.quantity;
         orderItems.push({
           productId: product.id,
           slug: product.slug,
@@ -186,7 +196,9 @@ export async function POST(req: Request) {
           image: product.images[0] || "",
           size: item.size,
           quantity: item.quantity,
-          unitPrice: product.price,
+          unitPrice,
+          ...(customName ? { customName } : {}),
+          ...(customNumber ? { customNumber } : {}),
         });
       }
 

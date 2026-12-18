@@ -13,7 +13,12 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreProvider";
-import { formatUYU, FREE_SHIPPING_THRESHOLD } from "@/lib/uruguay/shipping";
+import {
+  formatPersonalizationLabel,
+  formatUYU,
+  FREE_SHIPPING_THRESHOLD,
+  getCartLineKey,
+} from "@/lib/uruguay/shipping";
 import { JerseyVisual } from "@/components/store/JerseyVisual";
 import { EASE_DRAWER, EASE_OUT } from "@/lib/motion";
 
@@ -142,90 +147,117 @@ export function CartDrawer() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {cart.map((item) => (
-                    <div
-                      key={`${item.productId}-${item.size}`}
-                      className="flex gap-3 rounded-xl border border-black/[0.06] bg-white p-3"
-                    >
-                      <Link
-                        href={`/${item.category}/${item.slug}`}
-                        onClick={closeCart}
-                        className="size-20 shrink-0 overflow-hidden rounded-lg"
+                  {cart.map((item) => {
+                    const customLabel = formatPersonalizationLabel(
+                      item.customName,
+                      item.customNumber
+                    );
+                    return (
+                      <div
+                        key={getCartLineKey(
+                          item.productId,
+                          item.size,
+                          item.customName,
+                          item.customNumber
+                        )}
+                        className="flex gap-3 rounded-xl border border-black/[0.06] bg-white p-3"
                       >
-                        <JerseyVisual
-                          product={{
-                            id: item.productId,
-                            title: item.title,
-                            images: item.image ? [item.image] : [],
-                          }}
-                          imgClassName="p-1.5"
-                        />
-                      </Link>
-                      <div className="min-w-0 flex-1">
                         <Link
                           href={`/${item.category}/${item.slug}`}
                           onClick={closeCart}
-                          className="line-clamp-2 text-xs font-semibold leading-snug text-[#0B0D11] hover:text-[#0077C2]"
+                          className="size-20 shrink-0 overflow-hidden rounded-lg"
                         >
-                          {item.title}
+                          <JerseyVisual
+                            product={{
+                              id: item.productId,
+                              title: item.title,
+                              images: item.image ? [item.image] : [],
+                            }}
+                            imgClassName="p-1.5"
+                          />
                         </Link>
-                        <p className="mt-0.5 text-[11px] text-neutral-500">
-                          Talle: <strong className="text-[#0B0D11]">{item.size}</strong>
-                        </p>
-                        <div className="mt-2.5 flex items-center justify-between gap-2">
-                          <div className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-1.5 py-0.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void updateCartQty(
-                                  item.productId,
-                                  item.size,
-                                  item.quantity - 1
-                                )
-                              }
-                              aria-label="Restar unidad"
-                              className="grid size-6 place-items-center rounded text-neutral-700 hover:bg-neutral-100"
-                            >
-                              <Minus className="size-3" />
-                            </button>
-                            <span className="w-5 text-center text-xs font-bold tabular">
-                              {item.quantity}
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/${item.category}/${item.slug}`}
+                            onClick={closeCart}
+                            className="line-clamp-2 text-xs font-semibold leading-snug text-[#0B0D11] hover:text-[#0077C2]"
+                          >
+                            {item.title}
+                          </Link>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                            <span>
+                              Talle: <strong className="text-[#0B0D11]">{item.size}</strong>
                             </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void updateCartQty(
-                                  item.productId,
-                                  item.size,
-                                  item.quantity + 1
-                                )
-                              }
-                              aria-label="Sumar unidad"
-                              className="grid size-6 place-items-center rounded text-neutral-700 hover:bg-neutral-100"
-                            >
-                              <Plus className="size-3" />
-                            </button>
+                            {customLabel && (
+                              <span className="rounded bg-[#E0F4FD] px-1.5 py-0.5 text-[10px] font-bold text-[#0077C2]">
+                                Dorso: {customLabel}
+                              </span>
+                            )}
                           </div>
+                          <div className="mt-2.5 flex items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-1.5 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateCartQty(
+                                    item.productId,
+                                    item.size,
+                                    item.quantity - 1,
+                                    item.customName,
+                                    item.customNumber
+                                  )
+                                }
+                                aria-label="Restar unidad"
+                                className="grid size-6 place-items-center rounded text-neutral-700 hover:bg-neutral-100"
+                              >
+                                <Minus className="size-3" />
+                              </button>
+                              <span className="w-5 text-center text-xs font-bold tabular">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateCartQty(
+                                    item.productId,
+                                    item.size,
+                                    item.quantity + 1,
+                                    item.customName,
+                                    item.customNumber
+                                  )
+                                }
+                                aria-label="Sumar unidad"
+                                className="grid size-6 place-items-center rounded text-neutral-700 hover:bg-neutral-100"
+                              >
+                                <Plus className="size-3" />
+                              </button>
+                            </div>
 
-                          <div className="flex items-center gap-2">
-                            <span className="font-display text-sm font-bold text-[#0B0D11] tabular">
-                              {formatUYU(item.unitPrice * item.quantity)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void removeFromCart(item.productId, item.size)
-                              }
-                              aria-label="Quitar del carrito"
-                              className="grid size-7 place-items-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <span className="font-display text-sm font-bold text-[#0B0D11] tabular">
+                                {formatUYU(item.unitPrice * item.quantity)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void removeFromCart(
+                                    item.productId,
+                                    item.size,
+                                    item.customName,
+                                    item.customNumber
+                                  )
+                                }
+                                aria-label="Quitar del carrito"
+                                className="grid size-7 place-items-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

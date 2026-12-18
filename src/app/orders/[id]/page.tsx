@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreProvider";
 import { getAuthHeaders } from "@/lib/firebase/store-api";
-import { formatUYU, PAYMENT_METHOD_LABELS } from "@/lib/uruguay/shipping";
+import {
+  formatPersonalizationLabel,
+  formatUYU,
+  PAYMENT_METHOD_LABELS,
+} from "@/lib/uruguay/shipping";
 import { JerseyVisual } from "@/components/store/JerseyVisual";
 import { EASE_OUT } from "@/lib/motion";
 import { STATUS_LABELS, type Order } from "@/types/store";
@@ -223,31 +227,44 @@ export default function OrderDetailPage() {
             Camisetas en este pedido
           </h2>
           <div className="space-y-3">
-            {order.items.map((item, idx) => (
-              <div key={idx} className="flex items-center gap-3">
-                <div className="size-14 shrink-0 overflow-hidden rounded-xl">
-                  <JerseyVisual
-                    product={{
-                      id: item.productId,
-                      title: item.title,
-                      images: item.image ? [item.image] : [],
-                    }}
-                    imgClassName="p-1"
-                  />
+            {order.items.map((item, idx) => {
+              const dorsal = formatPersonalizationLabel(
+                item.customName,
+                item.customNumber
+              );
+              return (
+                <div key={idx} className="flex items-center gap-3">
+                  <div className="size-14 shrink-0 overflow-hidden rounded-xl">
+                    <JerseyVisual
+                      product={{
+                        id: item.productId,
+                        title: item.title,
+                        images: item.image ? [item.image] : [],
+                      }}
+                      imgClassName="p-1"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#0B0D11]">
+                      {item.title}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                      <span>
+                        Talle {item.size} · Cant. {item.quantity}
+                      </span>
+                      {dorsal && (
+                        <span className="rounded bg-[#E0F4FD] px-1.5 py-0.5 text-[10px] font-bold text-[#0077C2]">
+                          Dorso: {dorsal}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="font-display text-sm font-bold tabular">
+                    {formatUYU(item.unitPrice * item.quantity)}
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#0B0D11]">
-                    {item.title}
-                  </p>
-                  <p className="text-xs text-neutral-500">
-                    Talle {item.size} · Cant. {item.quantity}
-                  </p>
-                </div>
-                <span className="font-display text-sm font-bold tabular">
-                  {formatUYU(item.unitPrice * item.quantity)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div className="mt-4 space-y-1.5 border-t border-black/[0.06] pt-3 text-sm">
             <div className="flex justify-between text-neutral-600">

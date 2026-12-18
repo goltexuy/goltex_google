@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adminDb, requireUser } from "@/lib/firebase/admin";
 import { ensureCatalogSeeded } from "@/lib/catalog/server-catalog";
+import {
+  PERSONALIZATION_FEE,
+  sanitizeCustomName,
+  sanitizeCustomNumber,
+} from "@/lib/uruguay/shipping";
 import type { CartItem, Product } from "@/types/store";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +18,8 @@ const PutCartSchema = z.object({
         productId: z.string().trim().min(1).max(100),
         size: z.string().trim().min(1).max(30),
         quantity: z.number().int().min(1).max(20),
+        customName: z.string().trim().max(24).optional().default(""),
+        customNumber: z.string().trim().max(8).optional().default(""),
       })
     )
     .max(30),
@@ -80,6 +87,11 @@ export async function PUT(req: Request) {
       const qty = Math.min(reqItem.quantity, variant.stock, 20);
       if (qty <= 0) continue;
 
+      const customName = sanitizeCustomName(reqItem.customName);
+      const customNumber = sanitizeCustomNumber(reqItem.customNumber);
+      const hasCustom = Boolean(customName || customNumber);
+      const unitPrice = product.price + (hasCustom ? PERSONALIZATION_FEE : 0);
+
       sanitized.push({
         productId: product.id,
         slug: product.slug,
@@ -88,7 +100,9 @@ export async function PUT(req: Request) {
         image: product.images[0] || "",
         size: variant.size,
         quantity: qty,
-        unitPrice: product.price,
+        unitPrice,
+        ...(customName ? { customName } : {}),
+        ...(customNumber ? { customNumber } : {}),
       });
     }
 

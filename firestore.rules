@@ -1,18 +1,36 @@
 rules_version = '2';
 
-// Assumed Data Model:
-// - Collection products/{productId}: public catalog items managed strictly by backend Admin SDK (/api/admin/products, /api/orders).
-// - Collection carts/{userId}: per-user cart (ownerId == userId) written strictly by authenticated PUT /api/cart (Zod + product validation).
-// - Collection wishlists/{userId}: per-user favorites (ownerId == userId) written strictly by authenticated PUT /api/wishlist (Zod + deduplication).
-// - Collection orders/{orderId}: confirmed orders (ownerId == caller uid) written strictly by authenticated POST /api/orders and PATCH /api/admin/orders/[id].
-// - Collection questions/{questionId}: non-PII product Q&A (isPublic: true) created by authenticated POST /api/products/[id]/questions and answered by PATCH /api/admin/questions/[id].
+// Assumed Data Model (all writes performed strictly server-side via Firebase Admin SDK Route Handlers with Zod validation):
+// - products/{productId}: public catalog items (status == 'active') with zero confidential fields; internal costs are isolated in product_costs/{productId}.
+// - product_costs/{productId}: confidential wholesale costPrice per productId, restricted strictly to admin.
+// - carts/{userId}: per-user cart (ownerId == userId), with optional dorsal customization (customName, customNumber).
+// - wishlists/{userId}: per-user deduplicated favorites list (ownerId == userId).
+// - orders/{orderId}: confirmed customer orders (ownerId == caller uid), pricing/coupons/dorsal fees (+450) calculated server-side in transaction.
+// - questions/{questionId}: non-PII public product Q&A (isPublic == true).
+// - profiles/{userId}: private customer profile & default Uruguay shipping address (ownerId == userId, contains PII).
+// - hero_banners/{bannerId}: promotional storefront hero slides (isActive == true, non-PII).
+// - site_campaigns/{campaignId}: promotional modals, alert bars, and raffles (isActive == true, non-PII).
+// - campaign_registrations/{registrationId}: raffle/campaign entries (contains participant PII: email, phone, instagram, name).
+// - manual_sales/{saleId}: admin-registered omnichannel sales (contains buyer PII and profit margins).
+// - owner_articles/{articleId}: internal owner cost/price matrix for catalog synchronization.
+// - social_metrics/{metricId}: internal social growth & ad-spend tracking entries.
+// - instagram_analytics/{docId}: internal Instagram post/daily records and account snapshots.
 //
 // Access Matrix:
-// - products: get/list -> active products (status == 'active') or isAdmin(); create/update/delete -> false (server Admin SDK only).
-// - carts: get -> owner (userId == auth.uid); list/create/update/delete -> false (server Admin SDK only).
-// - wishlists: get -> owner (userId == auth.uid); list/create/update/delete -> false (server Admin SDK only).
-// - orders: get/list -> owner (ownerId == auth.uid) or isAdmin(); create/update/delete -> false (server Admin SDK only).
-// - questions: get/list -> public (isPublic == true) or isAdmin(); create/update/delete -> false (server Admin SDK only).
+// - products: get/list -> active products (status == 'active') or isAdmin(); create/update/delete -> false.
+// - product_costs: get/list -> isAdmin() only; create/update/delete -> false.
+// - carts: get -> owner (userId == auth.uid); list/create/update/delete -> false.
+// - wishlists: get -> owner (userId == auth.uid); list/create/update/delete -> false.
+// - orders: get/list -> owner (ownerId == auth.uid) or isAdmin(); create/update/delete -> false.
+// - questions: get/list -> public (isPublic == true) or isAdmin(); create/update/delete -> false.
+// - profiles: get -> owner (userId == auth.uid) or isAdmin(); list/create/update/delete -> false.
+// - hero_banners: get/list -> active (isActive == true) or isAdmin(); create/update/delete -> false.
+// - site_campaigns: get/list -> active (isActive == true) or isAdmin(); create/update/delete -> false.
+// - campaign_registrations: get/list -> isAdmin() only (protects PII); create/update/delete -> false.
+// - manual_sales: get/list -> isAdmin() only; create/update/delete -> false.
+// - owner_articles: get/list -> isAdmin() only; create/update/delete -> false.
+// - social_metrics: get/list -> isAdmin() only; create/update/delete -> false.
+// - instagram_analytics: get/list -> isAdmin() only; create/update/delete -> false.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -35,6 +53,11 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isAdmin() || (resource != null && resource.data.status == 'active');
       allow list: if isAdmin() || resource.data.status == 'active';
+      allow create, update, delete: if false;
+    }
+
+    match /product_costs/{productId} {
+      allow get, list: if isAdmin();
       allow create, update, delete: if false;
     }
 
@@ -61,6 +84,49 @@ service cloud.firestore {
     match /questions/{questionId} {
       allow get: if isAdmin() || (resource != null && resource.data.isPublic == true);
       allow list: if isAdmin() || resource.data.isPublic == true;
+      allow create, update, delete: if false;
+    }
+
+    match /profiles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /hero_banners/{bannerId} {
+      allow get: if isAdmin() || (resource != null && resource.data.isActive == true);
+      allow list: if isAdmin() || resource.data.isActive == true;
+      allow create, update, delete: if false;
+    }
+
+    match /site_campaigns/{campaignId} {
+      allow get: if isAdmin() || (resource != null && resource.data.isActive == true);
+      allow list: if isAdmin() || resource.data.isActive == true;
+      allow create, update, delete: if false;
+    }
+
+    match /campaign_registrations/{registrationId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /manual_sales/{saleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /owner_articles/{articleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /social_metrics/{metricId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /instagram_analytics/{docId} {
+      allow get, list: if isAdmin();
       allow create, update, delete: if false;
     }
 

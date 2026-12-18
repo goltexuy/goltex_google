@@ -19,13 +19,26 @@ import {
 } from "@/lib/firebase/client";
 import {
   fetchProductsClient,
+  fetchProfileClient,
   saveCartClient,
+  saveProfileClient,
   saveWishlistClient,
   subscribeCart,
   subscribeWishlist,
 } from "@/lib/firebase/store-api";
-import { URUGUAY_DEPARTMENTS } from "@/lib/uruguay/shipping";
-import type { CartItem, Product } from "@/types/store";
+import {
+  COUPON_CATALOG,
+  getCartLineKey,
+  sanitizeCustomName,
+  sanitizeCustomNumber,
+  URUGUAY_DEPARTMENTS,
+} from "@/lib/uruguay/shipping";
+import type {
+  CartItem,
+  Product,
+  SiteCampaign,
+  UserProfile,
+} from "@/types/store";
 import {
   Dialog,
   DialogContent,
@@ -36,20 +49,41 @@ import {
 import { ExternalLink, ShieldCheck } from "lucide-react";
 
 const DEPARTMENT_STORAGE_KEY = "goltex_uy_department";
+const COUPON_STORAGE_KEY = "goltex_uy_coupon";
 
 interface StoreContextValue {
   user: User | null;
   authLoading: boolean;
   isAdmin: boolean;
+  userProfile: UserProfile | null;
+  saveUserProfile: (payload: {
+    name: string;
+    phone: string;
+    documentId: string;
+    department: string;
+    locality: string;
+    streetAddress: string;
+    postalCode: string;
+  }) => Promise<UserProfile>;
   products: Product[];
   productsLoading: boolean;
   refreshProducts: () => Promise<void>;
+  campaigns: SiteCampaign[];
   cart: CartItem[];
   cartCount: number;
   cartSubtotal: number;
   isCartOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
+  appliedCoupon: string;
+  applyCoupon: (code: string) => void;
+  removeCoupon: () => void;
+  isLocationModalOpen: boolean;
+  setIsLocationModalOpen: (open: boolean) => void;
+  isPaymentModalOpen: boolean;
+  setIsPaymentModalOpen: (open: boolean) => void;
+  isFavoritesOpen: boolean;
+  setIsFavoritesOpen: (open: boolean) => void;
   wishlistIds: string[];
   department: string;
   setDepartment: (dept: string) => void;
@@ -57,19 +91,50 @@ interface StoreContextValue {
   logout: () => Promise<void>;
   addToCart: (item: CartItem, openDrawer?: boolean) => Promise<boolean>;
   addManyToCart: (items: CartItem[], openDrawer?: boolean) => Promise<boolean>;
-  updateCartQty: (productId: string, size: string, qty: number) => Promise<void>;
-  removeFromCart: (productId: string, size: string) => Promise<void>;
+  updateCartQty: (
+    productId: string,
+    size: string,
+    qty: number,
+    customName?: string,
+    customNumber?: string
+  ) => Promise<void>;
+  removeFromCart: (
+    productId: string,
+    size: string,
+    customName?: string,
+    customNumber?: string
+  ) => Promise<void>;
   clearCart: () => Promise<void>;
   toggleWishlist: (productId: string) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
+function normalizeCartItem(item: CartItem): CartItem {
+  const customName = sanitizeCustomName(item.customName);
+  const customNumber = sanitizeCustomNumber(item.customNumber);
+  return {
+    ...item,
+    quantity: Math.max(1, Math.min(20, item.quantity)),
+    ...(customName ? { customName } : {}),
+    ...(customNumber ? { customNumber } : {}),
+  };
+}
+
 function mergeCartItems(base: CartItem[], additions: CartItem[]): CartItem[] {
-  const next = base.map((c) => ({ ...c }));
-  for (const incoming of additions) {
+  const next = base.map((c) => normalizeCartItem(c));
+  for (const rawIncoming of additions) {
+    const incoming = normalizeCartItem(rawIncoming);
+    const incomingKey = getCartLineKey(
+      incoming.productId,
+      incoming.size,
+      incoming.customName,
+      incoming.customNumber
+    );
     const idx = next.findIndex(
-      (c) => c.productId === incoming.productId && c.size === incoming.size
+      (c) =>
+        getCartLineKey(c.productId, c.size, c.customName, c.customNumber) ===
+        incomingKey
     );
     if (idx >= 0) {
       next[idx] = {
@@ -77,22 +142,35 @@ function mergeCartItems(base: CartItem[], additions: CartItem[]): CartItem[] {
         quantity: Math.min(20, next[idx].quantity + incoming.quantity),
       };
     } else if (next.length < 30) {
-      next.push({
-        ...incoming,
-        quantity: Math.max(1, Math.min(20, incoming.quantity)),
-      });
+      next.push(incoming);
     }
   }
   return next;
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({
+  children,
+  initialProducts = [],
+  initialCampaigns = [],
+}: {
+  children: React.ReactNode;
+  initialProducts?: Product[];
+  initialCampaigns?: SiteCampaign[];
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [productsLoading, setProductsLoading] = useState(true);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [productsLoading, setProductsLoading] = useState(
+    initialProducts.length === 0
+  );
+  const [campaigns] = useState<SiteCampaign[]>(initialCampaigns);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [department, setDepartmentState] = useState<string>("Montevideo");
   const [browserFallback, setBrowserFallback] = useState<{
@@ -114,15 +192,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(DEPARTMENT_STORAGE_KEY);
+      const savedDept = window.localStorage.getItem(DEPARTMENT_STORAGE_KEY);
       if (
-        saved &&
-        (URUGUAY_DEPARTMENTS as readonly string[]).includes(saved)
+        savedDept &&
+        (URUGUAY_DEPARTMENTS as readonly string[]).includes(savedDept)
       ) {
-        setDepartmentState(saved);
+        setDepartmentState(savedDept);
+      }
+      const savedCoupon = window.localStorage.getItem(COUPON_STORAGE_KEY);
+      if (savedCoupon && COUPON_CATALOG[savedCoupon.toUpperCase()]) {
+        setAppliedCoupon(savedCoupon.toUpperCase());
       }
     } catch {
-      // Ignore storage access errors in restricted browsers
+      // Ignore storage access errors
     }
   }, []);
 
@@ -136,11 +218,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const applyCoupon = useCallback((code: string) => {
+    const normalized = code.trim().toUpperCase();
+    const coupon = COUPON_CATALOG[normalized];
+    if (!coupon) {
+      toast.error("Cupón no válido. Probá con GOLTEX10 o CELESTE15.");
+      return;
+    }
+    setAppliedCoupon(coupon.code);
+    try {
+      window.localStorage.setItem(COUPON_STORAGE_KEY, coupon.code);
+    } catch {
+      // Ignore
+    }
+    toast.success(`Cupón ${coupon.code} activado (${coupon.label}).`);
+  }, []);
+
+  const removeCoupon = useCallback(() => {
+    setAppliedCoupon("");
+    try {
+      window.localStorage.removeItem(COUPON_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   const refreshProducts = useCallback(async () => {
-    setProductsLoading(true);
+    setProductsLoading((prev) => (products.length === 0 ? true : prev));
     try {
       const list = await fetchProductsClient();
       setProducts(list);
@@ -149,11 +256,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setProductsLoading(false);
     }
-  }, []);
+  }, [products.length]);
 
   useEffect(() => {
-    void refreshProducts();
-  }, [refreshProducts]);
+    if (initialProducts.length === 0) {
+      void refreshProducts();
+    }
+  }, [initialProducts.length, refreshProducts]);
 
   useEffect(() => {
     let unsubCart: (() => void) | null = null;
@@ -171,6 +280,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!currentUser) {
         setCart([]);
         setWishlistIds([]);
+        setUserProfile(null);
         return;
       }
 
@@ -178,6 +288,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       unsubWishlist = subscribeWishlist(currentUser.uid, (ids) =>
         setWishlistIds(ids)
       );
+      void fetchProfileClient()
+        .then((prof) => {
+          if (prof) setUserProfile(prof);
+        })
+        .catch(() => undefined);
     });
 
     return () => {
@@ -186,6 +301,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       unsubAuth();
     };
   }, []);
+
+  const saveUserProfile = useCallback(
+    async (payload: {
+      name: string;
+      phone: string;
+      documentId: string;
+      department: string;
+      locality: string;
+      streetAddress: string;
+      postalCode: string;
+    }) => {
+      const saved = await saveProfileClient(payload);
+      setUserProfile(saved);
+      if ((URUGUAY_DEPARTMENTS as readonly string[]).includes(saved.department)) {
+        setDepartment(saved.department);
+      }
+      return saved;
+    },
+    [setDepartment]
+  );
 
   const ensureSignedIn = useCallback(async (): Promise<User | null> => {
     if (auth.currentUser) return auth.currentUser;
@@ -211,7 +346,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await signOutUser();
       setCart([]);
       setWishlistIds([]);
+      setUserProfile(null);
       setIsCartOpen(false);
+      setIsFavoritesOpen(false);
       toast.info("Cerraste sesión.");
     } catch {
       toast.error("No pudimos cerrar sesión. Intentá nuevamente.");
@@ -219,7 +356,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const commitCartOptimistic = useCallback(
-    async (uid: string, prevCart: CartItem[], nextCart: CartItem[]): Promise<boolean> => {
+    async (
+      uid: string,
+      prevCart: CartItem[],
+      nextCart: CartItem[]
+    ): Promise<boolean> => {
       cartRef.current = nextCart;
       setCart(nextCart);
       try {
@@ -229,7 +370,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cartRef.current = prevCart;
         setCart(prevCart);
         toast.error(
-          err instanceof Error ? err.message : "No pudimos actualizar tu carrito."
+          err instanceof Error
+            ? err.message
+            : "No pudimos actualizar tu carrito."
         );
         return false;
       }
@@ -272,13 +415,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateCartQty = useCallback(
-    async (productId: string, size: string, qty: number) => {
+    async (
+      productId: string,
+      size: string,
+      qty: number,
+      customName?: string,
+      customNumber?: string
+    ) => {
       const activeUser = auth.currentUser;
       if (!activeUser) return;
       const clamped = Math.max(1, Math.min(20, qty));
+      const targetKey = getCartLineKey(productId, size, customName, customNumber);
       const prevCart = cartRef.current;
       const nextCart = prevCart.map((c) =>
-        c.productId === productId && c.size === size
+        getCartLineKey(c.productId, c.size, c.customName, c.customNumber) ===
+        targetKey
           ? { ...c, quantity: clamped }
           : c
       );
@@ -288,12 +439,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeFromCart = useCallback(
-    async (productId: string, size: string) => {
+    async (
+      productId: string,
+      size: string,
+      customName?: string,
+      customNumber?: string
+    ) => {
       const activeUser = auth.currentUser;
       if (!activeUser) return;
+      const targetKey = getCartLineKey(productId, size, customName, customNumber);
       const prevCart = cartRef.current;
       const nextCart = prevCart.filter(
-        (c) => !(c.productId === productId && c.size === size)
+        (c) =>
+          getCartLineKey(c.productId, c.size, c.customName, c.customNumber) !==
+          targetKey
       );
       const ok = await commitCartOptimistic(activeUser.uid, prevCart, nextCart);
       if (ok) {
@@ -354,15 +513,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       user,
       authLoading,
       isAdmin: isAdminUser(user),
+      userProfile,
+      saveUserProfile,
       products,
       productsLoading,
       refreshProducts,
+      campaigns,
       cart,
       cartCount,
       cartSubtotal,
       isCartOpen,
       openCart,
       closeCart,
+      appliedCoupon,
+      applyCoupon,
+      removeCoupon,
+      isLocationModalOpen,
+      setIsLocationModalOpen,
+      isPaymentModalOpen,
+      setIsPaymentModalOpen,
+      isFavoritesOpen,
+      setIsFavoritesOpen,
       wishlistIds,
       department,
       setDepartment,
@@ -378,15 +549,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       authLoading,
+      userProfile,
+      saveUserProfile,
       products,
       productsLoading,
       refreshProducts,
+      campaigns,
       cart,
       cartCount,
       cartSubtotal,
       isCartOpen,
       openCart,
       closeCart,
+      appliedCoupon,
+      applyCoupon,
+      removeCoupon,
+      isLocationModalOpen,
+      isPaymentModalOpen,
+      isFavoritesOpen,
       wishlistIds,
       department,
       setDepartment,

@@ -35,6 +35,7 @@ module.exports = {
         goltex: {
           celeste: "#24B3F0",
           celesteDeep: "#0077C2",
+          celesteSoft: "#E0F4FD",
           blue: "#008CD6",
           blueDark: "#0064A6",
           ink: "#0B0D11",
@@ -64,6 +65,9 @@ module.exports = {
         float: "var(--shadow-float)",
         lift: "var(--shadow-lift)",
         hero: "var(--shadow-hero)",
+        "card-subtle": "var(--shadow-card)",
+        "card-hover": "var(--shadow-card-hover)",
+        floating: "var(--shadow-floating)",
       },
     },
   },
